@@ -1,0 +1,66 @@
+const express = require("express");
+const jwt = require("jsonwebtoken");
+
+const app = express();
+app.use(express.json());
+
+const SECRET_KEY = "banksecretkey";
+
+let accountBalance = 1000;
+
+app.post("/login", (req, res) => {
+  const { username, password } = req.body;
+
+  if (username === "user1" && password === "password123") {
+    const token = jwt.sign({ username }, SECRET_KEY, { expiresIn: "1h" });
+    res.json({ username, password, token });
+  } else {
+    res.status(401).json({ message: "Invalid credentials" });
+  }
+});
+
+function authenticateToken(req, res, next) {
+  const authHeader = req.headers["authorization"];
+  const token = authHeader && authHeader.split(" ")[1];
+
+  if (!token) {
+    return res.status(401).json({ message: "Token missing" });
+  }
+
+  jwt.verify(token, SECRET_KEY, (err, user) => {
+    if (err) {
+      return res.status(403).json({ message: "Invalid or expired token" });
+    }
+    req.user = user;
+    next();
+  });
+}
+
+app.get("/balance", authenticateToken, (req, res) => {
+  res.json({ message: "Account balance retrieved successfully", balance: accountBalance });
+});
+
+app.post("/deposit", authenticateToken, (req, res) => {
+  const { amount } = req.body;
+  if (!amount || amount <= 0) {
+    return res.status(400).json({ message: "Invalid deposit amount" });
+  }
+  accountBalance += amount;
+  res.json({ message: `Deposited ₹${amount} successfully`, balance: accountBalance });
+});
+
+app.post("/withdraw", authenticateToken, (req, res) => {
+  const { amount } = req.body;
+  if (!amount || amount <= 0) {
+    return res.status(400).json({ message: "Invalid withdrawal amount" });
+  }
+  if (amount > accountBalance) {
+    return res.status(400).json({ message: "Insufficient balance" });
+  }
+  accountBalance -= amount;
+  res.json({ message: `Withdrew ₹${amount} successfully`, balance: accountBalance });
+});
+
+app.listen(3000, () => {
+  console.log("✅ Server running on http://localhost:3000");
+});

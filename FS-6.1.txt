@@ -1,0 +1,50 @@
+const express = require("express");
+const app = express();
+
+app.use((req, res, next) => {
+  const timestamp = new Date().toISOString();
+  console.log(`[${timestamp}] ${req.method} ${req.url}`);
+  next();
+});
+
+const authenticateToken = (req, res, next) => {
+  const authHeader = req.headers["authorization"];
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return res.status(401).json({ message: "Authorization header missing or incorrect" });
+  }
+  const token = authHeader.split(" ")[1];
+  if (token !== "mysecrettoken") {
+    return res.status(403).json({ message: "Invalid token" });
+  }
+  next();
+};
+
+app.get("/public", (req, res) => {
+  res.status(200).send("This is a public route. No authentication required.");
+});
+
+app.get("/protected", authenticateToken, (req, res) => {
+  res.status(200).send("You have accessed a protected route with a valid Bearer token!");
+});
+
+const PORT = 3000;
+app.listen(PORT, () => {
+  console.log(`Server running on http://localhost:${PORT}`);
+});
+
+// package.json
+
+{
+  "name": "middleware-implementation",
+  "version": "1.0.0",
+  "description": "Express middleware for logging and Bearer token authentication.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "author": "Your Name",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^4.21.1"
+  }
+}
